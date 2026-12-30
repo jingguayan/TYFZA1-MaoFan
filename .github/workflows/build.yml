@@ -1,0 +1,310 @@
+name: Build TYFZA1 MaoFan firmware
+
+# 天邑 TYFZA1 全千兆版专属固件（FPGA / ASIC 双变体并行编译）
+# 底子：crysister/rtl9617c-immortalwrt（ImmortalWrt, taurus/generic, apk）
+# 主题：MaoFan 默认 + 自研科技仪表盘，深/浅双模式跟随系统
+# 功能：见 DESIGN.md（丰富功能、常驻最小化、重功能默认关）
+# 本文件须由仓库所有者亲手上传到 .github/workflows/build.yml
+# （助手接入无 workflows 写权限，勿粘贴内容，整文件上传）。
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'design/**'
+      - 'docs/**'
+      - 'build.yml'
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "要编译的变体"
+        type: choice
+        required: true
+        default: both
+        options:
+          - both
+          - fpga
+          - asic
+      upstream_ref:
+        description: "上游源码分支或提交（crysister/rtl9617c-immortalwrt）"
+        type: string
+        required: true
+        default: master
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+env:
+  TZ: Asia/Shanghai
+  REPO_URL: https://github.com/crysister/rtl9617c-immortalwrt.git
+
+jobs:
+  prepare:
+    name: Resolve variant matrix
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set.outputs.matrix }}
+    steps:
+      - id: set
+        env:
+          VARIANT: ${{ inputs.variant || 'both' }}
+        run: |
+          set -euo pipefail
+          FPGA='{"key":"fpga","profile":"tianyi_tyfza1_4ge","name":"TYFZA1-4GE-FPGA","board":"tianyi,tyfza1-4ge"}'
+          ASIC='{"key":"asic","profile":"tianyi_tyfza1_4ge_asic","name":"TYFZA1-4GE-ASIC","board":"tianyi,tyfza1-4ge-asic"}'
+          case "$VARIANT" in
+            fpga) MATRIX="{\"include\":[$FPGA]}" ;;
+            asic) MATRIX="{\"include\":[$ASIC]}" ;;
+            both) MATRIX="{\"include\":[$FPGA,$ASIC]}" ;;
+            *) echo "::error::未知变体 $VARIANT"; exit 1 ;;
+          esac
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+          echo "$MATRIX"
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Free disk, swap and dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/lib/jvm 2>/dev/null || true
+          sudo docker image prune --all --force 2>/dev/null || true
+          sudo swapoff -a 2>/dev/null || true
+          sudo rm -f /swapfile
+          sudo fallocate -l 8G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile && sudo swapon /swapfile
+          sudo -E apt-get -yqq update
+          sudo -E apt-get -yqq install --no-install-recommends \
+            build-essential clang llvm dwarves libssl-dev libelf-dev bc flex bison \
+            gawk gettext git subversion python3 python3-setuptools rsync unzip zip \
+            zstd dos2unix ccache qemu-utils file wget curl libncurses-dev xz-utils
+          sudo -E apt-get -yqq autoremove --purge
+          sudo -E apt-get -yqq clean
+          sudo -E timedatectl set-timezone "$TZ"
+          df -hT; free -h
+
+      # rtl9617c-pon-control 是 Rust 程序，需要 aarch64-unknown-linux-musl
+      # target 且必须用 runner 自带 cargo（做法参考 Taurus-openwrt-CI）。
+      - name: Install Rust toolchain with musl target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      - name: Prepare Rust target for RTL9617C
+        run: |
+          set -euo pipefail
+          RUSTUP_BIN=$(command -v rustup || true)
+          if [ -z "$RUSTUP_BIN" ] && [ -x "$HOME/.cargo/bin/rustup" ]; then
+            RUSTUP_BIN="$HOME/.cargo/bin/rustup"
+          fi
+          if [ -z "$RUSTUP_BIN" ]; then
+            echo "::error::未找到 rustup，rtl9617c-pon-control 将无法编译"
+            exit 1
+          fi
+          export PATH="$(dirname "$RUSTUP_BIN"):$PATH"
+          TARGET=aarch64-unknown-linux-musl
+          rustup target add "$TARGET"
+          CARGO_BIN=$(command -v cargo || true)
+          if [ -z "$CARGO_BIN" ] && [ -x "$(dirname "$RUSTUP_BIN")/cargo" ]; then
+            CARGO_BIN="$(dirname "$RUSTUP_BIN")/cargo"
+          fi
+          CARGO_SYSROOT=$("$(dirname "$CARGO_BIN")/rustc" --print sysroot)
+          if [ ! -d "$CARGO_SYSROOT/lib/rustlib/$TARGET/lib" ]; then
+            echo "::error::cargo 配套 rustc 的 sysroot 缺 $TARGET target"
+            exit 1
+          fi
+          echo "RTL9617C_CARGO=$CARGO_BIN" >> "$GITHUB_ENV"
+          echo "RTL9617C_USE_HOST_RUST=0" >> "$GITHUB_ENV"
+          echo "pon-control 工具链已固定: $CARGO_BIN"
+
+      - name: Clone upstream source
+        env:
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'master' }}
+        run: |
+          set -euo pipefail
+          git clone "$REPO_URL" -b "$UPSTREAM_REF" --single-branch --depth=1 openwrt
+          cd openwrt
+          echo "上游提交: $(git rev-parse HEAD)"
+          echo "UPSTREAM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          grep -q "^define Device/${{ matrix.profile }}$" target/linux/taurus/image/Makefile || {
+            echo "::error::上游 image/Makefile 没有 Device/${{ matrix.profile }}"; exit 1; }
+          echo "机型 profile 确认: ${{ matrix.profile }} (board_name 应为 ${{ matrix.board }})"
+
+      - name: Add plugin feeds (OpenClash / Lienol)
+        run: |
+          set -euo pipefail
+          cd openwrt
+          # openclash: vernesong/OpenClash 官方 feed
+          # lienol   : Lienol/openwrt-package（timecontrol/fileassistant 等）
+          # 排在上游 feeds 之前，同名包以先到者为准。
+          # MaoFan/RouteLink/OpenAppFilter 不在 feed，校验脚本注入。
+          cat > feeds.tmp <<'EOF'
+          src-git openclash https://github.com/vernesong/OpenClash.git;master
+          src-git lienol https://github.com/Lienol/openwrt-package.git;main
+          EOF
+          cat feeds.conf.default >> feeds.tmp
+          mv feeds.tmp feeds.conf.default
+          cat feeds.conf.default
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          for pkg in luci-app-openclash luci-app-timecontrol luci-app-fileassistant \
+                     luci-app-eqos luci-app-ksmbd luci-app-vnstat2 \
+                     luci-app-wifischedule luci-app-diskman luci-app-aria2 \
+                     luci-app-p910nd luci-app-banip luci-app-adblock \
+                     luci-app-https-dns-proxy luci-app-mwan3 luci-app-sqm \
+                     luci-app-nlbwmon luci-proto-wireguard; do
+            ls -d package/feeds/*/"$pkg" >/dev/null 2>&1 || {
+              echo "::error::feed 里没有 $pkg"; exit 1; }
+            echo "OK  $pkg ($(ls -d package/feeds/*/$pkg | head -1))"
+          done
+          echo "feed 校验通过"
+
+      - name: Compose config and defconfig
+        env:
+          PROFILE: ${{ matrix.profile }}
+        run: |
+          set -euo pipefail
+          cat configs/common.config "configs/${PROFILE}.config" > openwrt/.config
+          sed -i '/^CONFIG_TARGET_taurus_generic_DEVICE_.*=/d' openwrt/.config
+          echo "CONFIG_TARGET_taurus_generic_DEVICE_${PROFILE}=y" >> openwrt/.config
+          cd openwrt
+          make defconfig
+          bash "$GITHUB_WORKSPACE/scripts/validate-config.sh" "$PWD" "$PROFILE"
+
+      - name: Download sources
+        run: |
+          cd openwrt
+          make download -j"$(nproc)" || make download -j1 V=s
+          find dl -size -1024c -type f -delete 2>/dev/null || true
+
+      - name: Compile firmware
+        id: compile
+        run: |
+          set -o pipefail
+          cd openwrt
+          JOBS=$(nproc)
+          echo "开始编译 (${JOBS} 线程)，变体: ${{ matrix.profile }}"
+          mkdir -p "$GITHUB_WORKSPACE/build-logs"
+          make -j"$JOBS" V=s 2>&1 | tee "$GITHUB_WORKSPACE/build-logs/build.log"
+          FIRMWARE_DIR=bin/targets/taurus/generic
+          ls -lh "$FIRMWARE_DIR" || true
+          ITB_COUNT=$(find "$FIRMWARE_DIR" -maxdepth 1 -name '*${{ matrix.profile }}*sysupgrade*.itb' -type f | wc -l)
+          if [ "$ITB_COUNT" -lt 1 ]; then
+            echo "::error::未产出 ${{ matrix.profile }} 的 sysupgrade.itb，编译不算成功"
+            grep -nE '(ERROR:|error:|no such package|Image too big)' \
+              "$GITHUB_WORKSPACE/build-logs/build.log" | tail -40 || true
+            exit 1
+          fi
+          echo "status=success" >> "$GITHUB_OUTPUT"
+
+      - name: Organize firmware and checksums
+        if: steps.compile.outputs.status == 'success'
+        run: |
+          set -euo pipefail
+          mkdir -p firmware
+          cp openwrt/bin/targets/taurus/generic/*"${{ matrix.profile }}"*.itb firmware/
+          cp openwrt/bin/targets/taurus/generic/*"${{ matrix.profile }}"*.manifest firmware/ 2>/dev/null || true
+          cp openwrt/.config "firmware/build-${{ matrix.name }}.config"
+          cd firmware
+          sha256sum ./*.itb > "sha256sums-${{ matrix.name }}.txt"
+          {
+            echo "机型: TYFZA1 全千兆版 ${{ matrix.name }} (${{ matrix.profile }})"
+            echo "board_name: ${{ matrix.board }}"
+            echo "上游: crysister/rtl9617c-immortalwrt @ ${UPSTREAM_COMMIT}"
+            echo "主题: MaoFan 默认 + TYFZA1 科技仪表盘（深/浅跟随系统）"
+            echo "刷机: 先确认 board_name 与变体一致，核 SHA-256，sysupgrade -T 通过后保留设置刷机（勿加 -n/-F）"
+          } > "BUILD-INFO-${{ matrix.name }}.txt"
+          ls -lh
+          cat "sha256sums-${{ matrix.name }}.txt"
+
+      - name: Upload firmware artifact
+        if: steps.compile.outputs.status == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.key }}-${{ github.sha }}
+          path: firmware/
+          if-no-files-found: error
+
+      - name: Upload build logs on failure
+        if: always() && steps.compile.outputs.status != 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ matrix.key }}-${{ github.run_id }}
+          path: build-logs/
+          if-no-files-found: ignore
+
+  release:
+    name: Publish Release
+    needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Download firmware artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: firmware-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Merge checksums and build info
+        run: |
+          set -euo pipefail
+          ls -lh artifacts
+          cat artifacts/sha256sums-*.txt > artifacts/sha256sums.txt
+          cat artifacts/BUILD-INFO-*.txt > artifacts/BUILD-INFO.txt
+          rm -f artifacts/sha256sums-*.txt artifacts/BUILD-INFO-*.txt
+          # sha256sums.txt 自身不计入校验表，说明文件单独附
+          ls -lh artifacts
+          cat artifacts/sha256sums.txt
+          TAG="build-$(date +%F)-${GITHUB_SHA::7}"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Compose release notes
+        run: |
+          set -euo pipefail
+          {
+            echo "## 本次更新"
+            echo
+            if [ -f CHANGELOG.md ]; then cat CHANGELOG.md; else echo "（无更新说明）"; fi
+            echo
+            echo "## 产物校验（SHA-256）"
+            echo
+            echo '```'
+            cat artifacts/sha256sums.txt
+            echo '```'
+            echo
+            echo "> TYFZA1 全千兆版分 FPGA / ASIC 两变体，刷前务必确认 board_name"
+            echo "> （FPGA: tianyi,tyfza1-4ge；ASIC: tianyi,tyfza1-4ge-asic），"
+            echo "> 只刷对上的那个；核 SHA-256 且 sysupgrade -T 通过后保留设置刷机。"
+          } > release-notes.md
+          cat release-notes.md
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" artifacts/* \
+            --title "TYFZA1 MaoFan 固件 $TAG" \
+            --notes-file release-notes.md
+          echo "Release 已发布: $TAG"
