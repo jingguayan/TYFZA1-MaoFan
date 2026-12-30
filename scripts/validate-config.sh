@@ -57,6 +57,35 @@ if [ ! -d package/luci-theme-maofan ] || [ ! -d package/routelinkd ] || \
     grep '^PKG_VERSION' package/OpenAppFilter/open-app-filter/Makefile || true
     exit 1
   fi
+  # 三件齐全且特征文件确实随包安装到 /etc/fwxd（上游 Makefile 实查：
+  # appfilter 包安装 feature.bin + custom_feature.cfg + init + oafd）
+  for f in open-app-filter/Makefile luci-app-oaf/Makefile oaf/Makefile \
+           open-app-filter/files/feature.bin open-app-filter/files/appfilter.init; do
+    [ -s "package/OpenAppFilter/$f" ] || { echo "::error::OpenAppFilter 上游缺 $f"; exit 1; }
+  done
+  grep -q '^PKG_VERSION:=7\.' package/OpenAppFilter/luci-app-oaf/Makefile || {
+    echo "::error::luci-app-oaf 不是 7.x，停止编译"; exit 1; }
+  grep -q 'files/feature.bin.*etc/fwxd/feature.bin' package/OpenAppFilter/open-app-filter/Makefile || {
+    echo "::error::appfilter 包未把 feature.bin 装到 /etc/fwxd，停止编译"; exit 1; }
+  grep -q 'files/custom_feature.cfg.*etc/fwxd/custom_feature.cfg' package/OpenAppFilter/open-app-filter/Makefile || {
+    echo "::error::appfilter 包未把 custom_feature.cfg 装到 /etc/fwxd，停止编译"; exit 1; }
+  grep -q '^7\.' package/OpenAppFilter/open-app-filter/files/oaf_version || {
+    echo "::error::oaf_version 不是 7.x，停止编译"; exit 1; }
+  # 免费补充特征：自写域名特征替换上游空 custom_feature.cfg。
+  # 格式经上游 fwx_custom_feature.c 解析器实查：appid~名称:[协议;;端口;域名;URI;载荷,...]
+  # appid 后缀须 900-999，域名 ≤31 字符，整行 ≤799；文件内不能写注释行。
+  [ -s "$REPO_DIR/files/custom_feature.cfg" ] || {
+    echo "::error::仓库 files/custom_feature.cfg 缺失或为空"; exit 1; }
+  if grep -qvE '^[0-9]+~[^:]+:\[(tcp|udp);;[^;]*;[^;]{1,31};[^;]{0,63};[^],]*(,(tcp|udp);;[^;]*;[^;]{1,31};[^;]{0,63};[^],]*)*\]$' \
+       "$REPO_DIR/files/custom_feature.cfg"; then
+    echo "::error::files/custom_feature.cfg 有行不符合 OAF 自定义特征格式"
+    grep -nvE '^[0-9]+~[^:]+:\[(tcp|udp);;[^;]*;[^;]{1,31};[^;]{0,63};[^],]*(,(tcp|udp);;[^;]*;[^;]{1,31};[^;]{0,63};[^],]*)*\]$' \
+      "$REPO_DIR/files/custom_feature.cfg" || true
+    exit 1
+  fi
+  cp "$REPO_DIR/files/custom_feature.cfg" \
+     package/OpenAppFilter/open-app-filter/files/custom_feature.cfg
+  echo "OAF 免费补充特征已注入: $(grep -c . package/OpenAppFilter/open-app-filter/files/custom_feature.cfg) 个应用"
   for pkg in appfilter luci-app-oaf oaf; do
     if ls -d package/feeds/*/"$pkg" >/dev/null 2>&1; then
       echo "::error::feed 里仍有旧版 OAF 包 $pkg，停止编译防顶包"
@@ -116,6 +145,53 @@ if ! uci -q get wireless.guest >/dev/null; then
     uci commit wireless
   fi
 fi
+# OAF 应用过滤默认关但配置完整：上游 init 首次生成 fwx 时默认
+# appfilter.enable=1，这里抢先生成完整 fwx 配置并设为 0（保留设置
+# 升级时已有配置不覆盖用户选择，只补缺失段）。
+if [ ! -e /etc/config/fwx ]; then
+  cat > /etc/config/fwx <<'FWXEOF'
+config global global
+	option lan_ifname 'br-lan'
+	option tcp_rst '1'
+	option theme_mode '1'
+	option feature_token ''
+
+config appfilter appfilter
+	option enable '0'
+
+config macfilter macfilter
+	option enable '0'
+
+config record 'record'
+	option enable '1'
+	option record_time '3'
+	option app_valid_time '3'
+	option history_data_size '10'
+	option history_data_path '/tmp/oaf'
+	option base_data_path '/tmp/oaf'
+
+config network network
+	option work_mode '0'
+
+config dashboard 'dashboard'
+
+config advanced 'advanced'
+	option disable_hnat '0'
+
+config status 'status'
+	option notice_status '0'
+FWXEOF
+fi
+uci -q get fwx.appfilter >/dev/null || {
+  uci set fwx.appfilter=appfilter
+  uci set fwx.appfilter.enable='0'
+  uci commit fwx
+}
+uci -q get fwx.advanced >/dev/null || {
+  uci set fwx.advanced=advanced
+  uci set fwx.advanced.disable_hnat='0'
+  uci commit fwx
+}
 # 重功能默认关（编进去随时能开，开机不偷跑）
 uci -q set upnpd.config.enabled='0' && uci commit upnpd
 uci -q set aria2.main.enabled='0' && uci commit aria2

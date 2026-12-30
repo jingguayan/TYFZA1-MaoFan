@@ -5,7 +5,7 @@
 - **面板**：MaoFan 主题默认 + 自研科技仪表盘首页（KPI 四卡、流量脉冲曲线、CPU/内存/温度环形仪表、物理接口、无线与 USB、快捷开关），深色/浅色双模式跟随系统、可手动锁定，手机端自适应。
 - **网络**：dnsmasq-full、IPv6、DDNS、UPnP、mwan3 双线切换、SQM（默认关）、irqbalance、硬件流量分载。
 - **无线**：双频 Wi-Fi 6、Wi-Fi 定时开关、访客网络预设（默认关，仪表盘一键启停）。
-- **管控**：OpenAppFilter 7.x 应用过滤、按 IP 限速、上网时间控制、nlbwmon 按设备流量、vnstat2 月流量账本。
+- **管控**：OpenAppFilter 7.x 应用过滤（个人免费、不用 VIP：自带基础特征库 + 自写抖音/快手/B站/王者荣耀/和平精英/微信视频号域名补充特征，默认关，仪表盘开启自动关硬件分载、关闭恢复）、按 IP 限速、上网时间控制、nlbwmon 按设备流量、vnstat2 月流量账本。
 - **代理与 DNS**：OpenClash（核心按需下载）、DoH、广告域名拦截（默认关）、banIP。
 - **组网**：WireGuard、ZeroTier 核心、RouteLink 手机管理。
 - **USB**：ksmbd 内核级文件共享、FTP、磁盘管理、aria2 离线下载（默认关）、打印机共享、手机 USB 共享/4G 网卡驱动。

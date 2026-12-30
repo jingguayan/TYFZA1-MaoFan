@@ -20,7 +20,7 @@
 
 - 网络基础：dnsmasq-full、IPv6、DDNS、UPnP（默认关）、mwan3、SQM（默认关）、irqbalance、硬件流量分载默认开。
 - 无线：双频 Wi-Fi 6、Wi-Fi 定时开关、访客网络预设（默认关）。
-- 管控：OpenAppFilter 应用过滤、按 IP 限速、上网时间控制、nlbwmon、vnstat。
+- 管控：OpenAppFilter 应用过滤（7.x 个人免费，不依赖 VIP；自带基础特征库 + 自写域名补充特征，默认关，开启自动关硬件分载、关闭恢复，与 OpenClash TUN 冲突需二选一，详见 docs/OAF-FREE.md）、按 IP 限速、上网时间控制、nlbwmon、vnstat。
 - 代理与 DNS：OpenClash（核心按需下载）、DoH（https-dns-proxy）、广告域名拦截（默认关）、banIP。
 - 组网远程：WireGuard 为主、ZeroTier 核心为备、RouteLink 手机管理。
 - USB：ksmbd 文件共享、FTP、磁盘管理、aria2（默认关）、打印机共享、手机 USB 共享/4G 网卡驱动。

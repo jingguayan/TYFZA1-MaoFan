@@ -105,7 +105,9 @@ return view.extend({
 				E('div', { 'class': 'tz-card' }, [
 					E('div', { 'class': 'tz-h' }, [ E('h3', {}, '快捷开关'),
 						E('span', { 'class': 'tz-lbl' }, '一键启停') ]),
-					E('div', { 'class': 'tz-sw', id: 'tz-switches' })
+					E('div', { 'class': 'tz-sw', id: 'tz-switches' }),
+					E('div', { 'class': 'tz-d', style: 'margin-top:12px' },
+						'应用过滤开启时自动关闭硬件流量分载（否则识别不到），千兆测速可能打折，关闭时自动恢复；与 OpenClash TUN 同时开启可能冲突，建议二选一或实测。')
 				])
 			])
 		]);
@@ -185,6 +187,9 @@ return view.extend({
 				var on = !!(st.switches && st.switches[key]);
 				var btn = E('button', { 'class': 'tz-tgl' + (on ? ' on' : ''), 'aria-label': d[1] });
 				btn.addEventListener('click', function() {
+					if (d[0] === 'appfilter' && !on &&
+					    !window.confirm('开启应用过滤将自动关闭硬件流量分载，千兆测速可能打折；与 OpenClash TUN 同时开启可能冲突。确定开启？'))
+						return;
 					btn.disabled = true;
 					callToggle(d[0], on ? 0 : 1).then(function() { self.refresh(); });
 				});
