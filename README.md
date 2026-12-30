@@ -36,9 +36,18 @@
 
 OpenAppFilter 7.x 个人免费，不用买 VIP：固件自带基础特征库，另附自写免费补充特征（抖音、快手、B站、王者荣耀、和平精英、微信视频号，域名特征），出厂默认关、仪表盘一键开启（自动关硬件分载、关闭时恢复）。特征库更新在「服务 → 应用过滤 → 特征库」页选免费版在线更新，VIP 只是更丰富特征库、非必需。详见 [docs/OAF-FREE.md](docs/OAF-FREE.md)，内含刷后验收清单（查 7.x 版本、`/etc/fwxd` 特征文件、应用列表、建规则实测拦截、关/开过滤各测速）。
 
-## 状态
+## 最新产物
 
-编译准备完成：包预检见 [docs/PRECHECK.md](docs/PRECHECK.md)，配置在 `configs/`，自研插件在 `packages/`，校验脚本 `scripts/validate-config.sh`。GitHub Actions 流程文件 `build.yml` 在仓库根目录备用，须由仓库所有者整文件上传到 `.github/workflows/build.yml` 后才会触发编译（双变体并行、自动发 Release，只改文档不触发）。
+首版已于 2026-12-31 发布：[Release build-2026-12-31-bcf6a2f](https://github.com/jingguayan/TYFZA1-MaoFan/releases/tag/build-2026-12-31-bcf6a2f)（run #2 双变体编译成功，Release 含双变体 sysupgrade/recovery、sha256sums.txt、BUILD-INFO.txt、build-*.config 与 manifest）。
+
+| 变体 | board_name | sysupgrade 包 | 大小 | SHA-256 |
+|---|---|---|---|---|
+| FPGA | `tianyi,tyfza1-4ge` | `immortalwrt-taurus-generic-tianyi_tyfza1_4ge-squashfs-sysupgrade.itb` | 35.8 MB | `3b44a63b60f912e53800e526835e4d32f076602fb922ce2c11da56b0ea8ace20` |
+| ASIC | `tianyi,tyfza1-4ge-asic` | `immortalwrt-taurus-generic-tianyi_tyfza1_4ge_asic-squashfs-sysupgrade.itb` | 35.5 MB | `0841735bb4c114e72beeadfaca266df2984b3ebdc9222b536734992e605f218f` |
+
+recovery 包：FPGA `immortalwrt-taurus-generic-tianyi_tyfza1_4ge-initramfs-recovery.itb`（42.8 MB，SHA-256 `675fea718e2f27495d4e6bed731c1d59ef6e5456593bb657581cb54339b24459`）；ASIC `immortalwrt-taurus-generic-tianyi_tyfza1_4ge_asic-initramfs-recovery.itb`（42.3 MB，SHA-256 `68d533ef395ee3eaf2ab68bb104f9c2c7a5c2e128e2bed2870693eb0c848b269`）。
+
+编译准备记录：包预检见 [docs/PRECHECK.md](docs/PRECHECK.md)，配置在 `configs/`，自研插件在 `packages/`，校验脚本 `scripts/validate-config.sh`。GitHub Actions 流程文件已上传到 `.github/workflows/build.yml`（双变体并行、自动发 Release，只改文档不触发）。
 
 ## 刷机提醒
 
