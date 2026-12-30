@@ -230,7 +230,7 @@ for pkg in \
   luci-app-https-dns-proxy luci-app-adblock luci-app-banip \
   luci-proto-wireguard kmod-wireguard wireguard-tools zerotier \
   routelinkd luci-app-routelink kmod-sched-core kmod-ifb \
-  luci-app-ksmbd ksmbd-server luci-app-vsftpd vsftpd \
+  luci-app-ksmbd ksmbd-server luci-app-vsftpd vsftpd-alt \
   luci-app-diskman luci-app-aria2 aria2 luci-app-p910nd p910nd \
   kmod-usb-storage kmod-usb-net-rndis kmod-usb-net-cdc-ether \
   luci-app-ttyd luci-app-fileassistant luci-app-watchcat \
@@ -256,6 +256,7 @@ for pkg in \
   tailscale luci-app-frpc frpc \
   luci-app-quickstart quickstart luci-app-store \
   luci-app-openvpn-client openvpn-openssl \
+  vsftpd \
   luci-app-argon-config luci-theme-argon luci-theme-aurora; do
   if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
     echo "::error::${pkg} 被选中，与 DESIGN.md 排除清单不符"
