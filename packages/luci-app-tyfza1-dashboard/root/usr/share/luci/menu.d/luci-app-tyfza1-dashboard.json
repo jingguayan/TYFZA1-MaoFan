@@ -1,0 +1,1 @@
+{"admin/dashboard":{"action":{"path":"tyfza1/dashboard","type":"view"},"depends":{"acl":["luci-app-tyfza1-dashboard"]},"order":1,"title":"仪表盘"}}

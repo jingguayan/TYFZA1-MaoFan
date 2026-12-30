@@ -1,0 +1,1 @@
+{"luci-app-tyfza1-dashboard":{"description":"Grant access to the TYFZA1 tech dashboard","read":{"ubus":{"luci.tyfza1":["status"]}},"write":{"ubus":{"luci.tyfza1":["toggle"]}}}}

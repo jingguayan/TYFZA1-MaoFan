@@ -1,0 +1,71 @@
+#!/bin/sh
+# 垃圾清理后端：白名单目录扫描/清理，无常驻进程。
+# 只清日志、缓存、临时残留，绝不碰配置与用户数据。
+
+. /usr/share/libubox/jshn.sh
+
+# 白名单：名称|路径模式（目录或 glob）
+TARGETS="系统日志|/var/log
+临时日志|/tmp/*.log
+LuCI 缓存|/tmp/luci-*
+软件包缓存|/var/cache/apk
+软件包缓存(opkg)|/var/opkg-lists
+下载残留|/tmp/*.tmp
+核心转储|/tmp/core*"
+
+size_of() {
+	# $1=模式；输出 KB
+	du -sk $1 2>/dev/null | awk '{s+=$1} END{print s+0}'
+}
+
+do_scan() {
+	json_init
+	json_add_array items
+	total=0
+	echo "$TARGETS" | while IFS='|' read -r name pat; do
+		kb=$(size_of "$pat")
+		json_add_object
+		json_add_string name "$name"
+		json_add_string path "$pat"
+		json_add_int size_kb "${kb:-0}"
+		json_close_object
+	done
+	json_close_array
+	json_add_int overlay_free_kb "$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4+0}')"
+	json_add_int mem_available_kb "$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)"
+	json_dump
+}
+
+do_clean() {
+	before=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4+0}')
+	echo "$TARGETS" | while IFS='|' read -r name pat; do
+		case "$pat" in
+			/var/log) rm -f /var/log/*.log /var/log/*.gz 2>/dev/null ;;
+			/var/cache/apk) rm -rf /var/cache/apk/* 2>/dev/null ;;
+			/var/opkg-lists) rm -f /var/opkg-lists/* 2>/dev/null ;;
+			*) rm -rf $pat 2>/dev/null ;;
+		esac
+	done
+	# 释放页缓存（不影响运行中服务）
+	sync; echo 3 > /proc/sys/vm/drop_caches 2>/dev/null
+	after=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4+0}')
+	freed=$((after-before)); [ "$freed" -lt 0 ] && freed=0
+	json_init
+	json_add_boolean ok 1
+	json_add_int freed_kb "$freed"
+	json_add_int overlay_free_kb "$after"
+	json_dump
+}
+
+case "$1" in
+	list)
+		json_init
+		json_add_object scan; json_close_object
+		json_add_object clean; json_close_object
+		json_dump ;;
+	call)
+		case "$2" in
+			scan) do_scan ;;
+			clean) do_clean ;;
+		esac ;;
+esac

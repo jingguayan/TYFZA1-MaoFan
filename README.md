@@ -20,6 +20,22 @@
 
 > 效果图为设计示意，图中的速率、IP、版本号等为示例数据；实现时全部读取设备真实状态，WAN 口为千兆。
 
+## 功能清单
+
+- **面板**：MaoFan 主题默认 + 自研科技仪表盘（KPI、流量曲线、CPU/内存/温度、接口、无线/USB、快捷开关），深/浅双模式跟随系统。
+- **网络**：dnsmasq-full、IPv6、DDNS、UPnP、mwan3、SQM（默认关）、irqbalance、硬件分载。
+- **无线**：双频 Wi-Fi 6、定时开关、访客网络预设（默认关）。
+- **管控**：OpenAppFilter 7.x、按 IP 限速、上网时间控制、nlbwmon、vnstat2。
+- **代理与 DNS**：OpenClash（核心按需下载）、DoH、广告拦截（默认关）、banIP。
+- **组网**：WireGuard、ZeroTier 核心、RouteLink 手机管理。
+- **USB**：ksmbd 共享、FTP、磁盘管理、aria2（默认关）、打印机共享、USB 网卡驱动。
+- **系统**：ttyd、文件管理、垃圾清理、watchcat、定时重启、WOL、SFTP、iperf3。
+- 不含 Docker/Netdata/Samba4/PassWall/AdGuardHome/Tailscale/frp/商店类首页。
+
 ## 状态
 
-设计阶段。功能清单与设计原则见 [DESIGN.md](DESIGN.md)，仪表盘静态原型见 `design/dashboard-mockup.html`。
+编译准备完成：包预检见 [docs/PRECHECK.md](docs/PRECHECK.md)，配置在 `configs/`，自研插件在 `packages/`，校验脚本 `scripts/validate-config.sh`。GitHub Actions 流程文件 `build.yml` 在仓库根目录备用，须由仓库所有者整文件上传到 `.github/workflows/build.yml` 后才会触发编译（双变体并行、自动发 Release，只改文档不触发）。
+
+## 刷机提醒
+
+TYFZA1 全千兆版分 FPGA / ASIC 两变体，刷前确认 board_name（FPGA: `tianyi,tyfza1-4ge`；ASIC: `tianyi,tyfza1-4ge-asic`），只刷对上的包；核 SHA-256 且 `sysupgrade -T` 通过后保留设置刷机。LAN 默认 192.168.10.1。

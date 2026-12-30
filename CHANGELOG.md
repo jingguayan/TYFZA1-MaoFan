@@ -1,0 +1,16 @@
+# TYFZA1 MaoFan 固件首版
+
+天邑 TYFZA1 全千兆版（FPGA / ASIC 双变体）独立固件首版，从零设计：
+
+- **面板**：MaoFan 主题默认 + 自研科技仪表盘首页（KPI 四卡、流量脉冲曲线、CPU/内存/温度环形仪表、物理接口、无线与 USB、快捷开关），深色/浅色双模式跟随系统、可手动锁定，手机端自适应。
+- **网络**：dnsmasq-full、IPv6、DDNS、UPnP、mwan3 双线切换、SQM（默认关）、irqbalance、硬件流量分载。
+- **无线**：双频 Wi-Fi 6、Wi-Fi 定时开关、访客网络预设（默认关，仪表盘一键启停）。
+- **管控**：OpenAppFilter 7.x 应用过滤、按 IP 限速、上网时间控制、nlbwmon 按设备流量、vnstat2 月流量账本。
+- **代理与 DNS**：OpenClash（核心按需下载）、DoH、广告域名拦截（默认关）、banIP。
+- **组网**：WireGuard、ZeroTier 核心、RouteLink 手机管理。
+- **USB**：ksmbd 内核级文件共享、FTP、磁盘管理、aria2 离线下载（默认关）、打印机共享、手机 USB 共享/4G 网卡驱动。
+- **系统**：ttyd、文件管理、垃圾清理（可视化占用）、watchcat 断网自愈、定时重启、WOL、SFTP、iperf3。
+- **低占用**：常驻最小化、重功能默认关；不含 Docker/Netdata/Samba4/PassWall/AdGuardHome/Tailscale/frp/商店类首页。
+- **出厂预设**：LAN 192.168.10.1，一口 WAN、3 口 + Wi-Fi 作 LAN，升级保留设置。
+
+刷机前确认 board_name 与变体一致（FPGA: `tianyi,tyfza1-4ge`；ASIC: `tianyi,tyfza1-4ge-asic`），核 SHA-256 且 `sysupgrade -T` 通过后保留设置刷机。

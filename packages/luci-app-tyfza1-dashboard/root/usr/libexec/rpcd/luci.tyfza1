@@ -1,0 +1,162 @@
+#!/bin/sh
+# TYFZA1 仪表盘后端：无常驻进程，rpcd 按需调用。
+# status 只读系统状态；toggle 只允许白名单服务启停。
+
+. /usr/share/libubox/jshn.sh
+
+num() { case "$1" in ''|*[!0-9-]*) echo 0 ;; *) echo "$1" ;; esac; }
+
+svc_state() {
+	# $1=init 脚本名；输出 1/0
+	[ -x "/etc/init.d/$1" ] || { echo 0; return; }
+	"/etc/init.d/$1" running >/dev/null 2>&1 && echo 1 || echo 0
+}
+
+do_status() {
+	# CPU 使用率：两次采样 /proc/stat 间隔 0.2s
+	read -r _ u1 n1 s1 i1 w1 q1 sq1 _ < /proc/stat
+	sleep 0.2
+	read -r _ u2 n2 s2 i2 w2 q2 sq2 _ < /proc/stat
+	total1=$((u1+n1+s1+i1+w1+q1+sq1)); total2=$((u2+n2+s2+i2+w2+q2+sq2))
+	idle1=$((i1+w1)); idle2=$((i2+w2))
+	dt=$((total2-total1)); di=$((idle2-idle1))
+	cpu=0; [ "$dt" -gt 0 ] && cpu=$(( (dt-di)*100/dt ))
+
+	mem_total=$(awk '/^MemTotal:/{print $2}' /proc/meminfo)
+	mem_avail=$(awk '/^MemAvailable:/{print $2}' /proc/meminfo)
+	[ -z "$mem_avail" ] && mem_avail=$(awk '/^MemFree:/{print $2}' /proc/meminfo)
+	mem_used=$((mem_total-mem_avail))
+
+	temp=0
+	for z in /sys/class/thermal/thermal_zone*/temp; do
+		[ -r "$z" ] || continue
+		t=$(cat "$z" 2>/dev/null)
+		[ "$(num "$t")" -gt 1000 ] && t=$((t/1000))
+		[ "$(num "$t")" -gt "$temp" ] && temp=$t
+	done
+
+	uptime_s=$(cut -d. -f1 /proc/uptime)
+	conns=$(wc -l < /proc/net/nf_conntrack 2>/dev/null || echo 0)
+	leases=0
+	[ -r /tmp/dhcp.leases ] && leases=$(wc -l < /tmp/dhcp.leases)
+
+	wan_dev=$(uci -q get network.wan.device || echo "")
+	[ -z "$wan_dev" ] && wan_dev=$(ubus call network.interface.wan status 2>/dev/null | jsonfilter -e '@.l3_device' 2>/dev/null)
+	rx=0; tx=0
+	if [ -n "$wan_dev" ] && [ -r "/sys/class/net/$wan_dev/statistics/rx_bytes" ]; then
+		rx=$(cat "/sys/class/net/$wan_dev/statistics/rx_bytes")
+		tx=$(cat "/sys/class/net/$wan_dev/statistics/tx_bytes")
+	fi
+
+	overlay_free=$(df -k /overlay 2>/dev/null | awk 'NR==2{print $4}')
+	usb_total=0; usb_used=0; usb_mount=""
+	for m in /mnt/* /media/*; do
+		[ -d "$m" ] || continue
+		mount | grep -q " on $m " || continue
+		usb_total=$(df -k "$m" | awk 'NR==2{print $2}')
+		usb_used=$(df -k "$m" | awk 'NR==2{print $3}')
+		usb_mount="$m"; break
+	done
+
+	json_init
+	json_add_int cpu "$cpu"
+	json_add_int mem_used_kb "$(num "$mem_used")"
+	json_add_int mem_total_kb "$(num "$mem_total")"
+	json_add_int temp_c "$(num "$temp")"
+	json_add_int uptime_s "$(num "$uptime_s")"
+	json_add_int connections "$(num "$conns")"
+	json_add_int leases "$(num "$leases")"
+	json_add_string wan_dev "$wan_dev"
+	json_add_int wan_rx "$(num "$rx")"
+	json_add_int wan_tx "$(num "$tx")"
+	json_add_int overlay_free_kb "$(num "$overlay_free")"
+	json_add_string usb_mount "$usb_mount"
+	json_add_int usb_total_kb "$(num "$usb_total")"
+	json_add_int usb_used_kb "$(num "$usb_used")"
+
+	json_add_array ports
+	for d in /sys/class/net/*; do
+		name=$(basename "$d")
+		case "$name" in lo|br-*|wlan*|phy*|tun*|wg*|tailscale*|zt*) continue ;; esac
+		oper=$(cat "$d/operstate" 2>/dev/null)
+		speed=$(cat "$d/speed" 2>/dev/null)
+		json_add_object
+		json_add_string name "$name"
+		json_add_boolean up "$([ "$oper" = up ] && echo 1 || echo 0)"
+		json_add_int speed "$(num "$speed")"
+		json_close_object
+	done
+	json_close_array
+
+	json_add_array wifi
+	for d in /sys/class/net/wlan*; do
+		[ -e "$d" ] || continue
+		name=$(basename "$d")
+		clients=$(iw dev "$name" station dump 2>/dev/null | grep -c '^Station' || echo 0)
+		json_add_object
+		json_add_string name "$name"
+		json_add_int clients "$(num "$clients")"
+		json_close_object
+	done
+	json_close_array
+
+	json_add_object switches
+	json_add_boolean openclash "$(svc_state openclash)"
+	json_add_boolean oaf "$(svc_state appfilter)"
+	json_add_boolean ksmbd "$(svc_state ksmbd)"
+	json_add_boolean adblock "$(svc_state adblock)"
+	wg=0; ip link show 2>/dev/null | grep -qE '^[0-9]+: wg' && wg=1
+	json_add_boolean wireguard "$wg"
+	guest=$(uci -q get wireless.guest.disabled || echo 1)
+	json_add_boolean guest_wifi "$([ "$guest" = 0 ] && echo 1 || echo 0)"
+	json_close_object
+
+	json_dump
+}
+
+do_toggle() {
+	read -r input
+	json_load "$input" 2>/dev/null
+	json_get_var svc service
+	json_get_var on enabled
+	ok=0
+	case "$svc" in
+		openclash|appfilter|ksmbd|adblock)
+			if [ -x "/etc/init.d/$svc" ]; then
+				if [ "$on" = 1 ]; then "/etc/init.d/$svc" start >/dev/null 2>&1; else "/etc/init.d/$svc" stop >/dev/null 2>&1; fi
+				ok=1
+			fi ;;
+		guest_wifi)
+			if uci -q get wireless.guest >/dev/null; then
+				uci set wireless.guest.disabled="$([ "$on" = 1 ] && echo 0 || echo 1)"
+				uci commit wireless
+				wifi reload >/dev/null 2>&1
+				ok=1
+			fi ;;
+		wireguard)
+			# 只启停已配置的 wg 接口，不创建配置
+			for ifc in $(uci -q show network | sed -n "s/^network\.\([^.]*\)\.proto='wireguard'/\1/p"); do
+				if [ "$on" = 1 ]; then ifup "$ifc" >/dev/null 2>&1; else ifdown "$ifc" >/dev/null 2>&1; fi
+				ok=1
+			done ;;
+	esac
+	json_init
+	json_add_boolean ok "$ok"
+	json_dump
+}
+
+case "$1" in
+	list)
+		json_init
+		json_add_object status; json_close_object
+		json_add_object toggle
+		json_add_string service "openclash"
+		json_add_boolean enabled 1
+		json_close_object
+		json_dump ;;
+	call)
+		case "$2" in
+			status) do_status ;;
+			toggle) do_toggle ;;
+		esac ;;
+esac
