@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>TYFZA1 × MaoFan 科技仪表盘效果图</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif}
+body{background:#060a13;color:#e8f2ff;overflow:hidden}
+.bg{position:fixed;inset:0;background:
+ radial-gradient(900px 500px at 85% -10%,rgba(34,211,238,.20),transparent 60%),
+ radial-gradient(800px 500px at -10% 110%,rgba(255,138,61,.16),transparent 60%),
+ radial-gradient(600px 400px at 55% 120%,rgba(99,102,241,.18),transparent 60%),#060a13}
+.bg::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(125,211,252,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(125,211,252,.05) 1px,transparent 1px);background-size:44px 44px;mask-image:radial-gradient(80% 80% at 50% 40%,#000,transparent)}
+.card{background:linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.025));border:1px solid rgba(125,211,252,.16);border-radius:18px;backdrop-filter:blur(14px);box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.07)}
+.lbl{font-size:12px;color:#8fb3d9;letter-spacing:.14em}
+.num{font-variant-numeric:tabular-nums;font-weight:700}
+.orange{color:#ff9a4d}.cyan{color:#2dd4ee}.green{color:#3ddc97}.violet{color:#a5b4fc}
+/* ---------- desktop ---------- */
+#desktop{display:flex;height:100vh;position:relative;z-index:1}
+.rail{width:68px;flex:0 0 68px;display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:10px;border-right:1px solid rgba(125,211,252,.12);background:rgba(8,13,24,.55)}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(140deg,#ff9a4d,#ff5f6d 55%,#6366f1);display:grid;place-items:center;font-size:21px;font-weight:900;color:#fff;box-shadow:0 8px 22px rgba(255,110,80,.45);margin-bottom:14px}
+.ric{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#7d9cc4;font-size:18px}
+.ric.on{background:linear-gradient(160deg,rgba(34,211,238,.28),rgba(99,102,241,.28));color:#dff6ff;border:1px solid rgba(125,211,252,.4);box-shadow:0 0 18px rgba(34,211,238,.35)}
+.rail .sp{flex:1}
+main{flex:1;padding:22px 26px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.top{display:flex;align-items:center;gap:16px}
+.top h1{font-size:23px;letter-spacing:.02em}
+.top h1 b{background:linear-gradient(90deg,#ffb37a,#ff7a8a,#7dd3fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.top .sub{color:#8fb3d9;font-size:12.5px;margin-top:2px}
+.badge{padding:5px 12px;border-radius:999px;font-size:12px;border:1px solid rgba(61,220,151,.45);color:#3ddc97;background:rgba(61,220,151,.1)}
+.badge.b2{border-color:rgba(125,211,252,.4);color:#7dd3fc;background:rgba(34,211,238,.08)}
+.top .right{margin-left:auto;display:flex;gap:10px;align-items:center;color:#8fb3d9;font-size:13px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.kpi{padding:16px 20px;position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c);box-shadow:0 0 14px var(--c)}
+.kpi .v{font-size:34px;margin-top:4px}
+.kpi .v small{font-size:14px;color:#8fb3d9;font-weight:500}
+.kpi .d{font-size:12px;color:#8fb3d9;margin-top:3px}
+.mid{display:grid;grid-template-columns:1.9fr 1fr;gap:16px;flex:1;min-height:0}
+.panel{padding:18px 20px;display:flex;flex-direction:column}
+.ph{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.ph h2{font-size:15.5px}
+.legend{margin-left:auto;display:flex;gap:16px;font-size:12px;color:#8fb3d9}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;box-shadow:0 0 8px currentColor}
+.gauges{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-top:6px}
+.gauge{position:relative}
+.gauge .gv{position:absolute;inset:0;display:grid;place-content:center;font-size:19px;font-weight:800}
+.gauge .gl{font-size:11.5px;color:#8fb3d9;margin-top:2px;letter-spacing:.1em}
+.dev{margin-top:14px;border-top:1px solid rgba(125,211,252,.1);padding-top:12px;display:flex;flex-direction:column;gap:10px}
+.dev .row{display:flex;align-items:center;gap:10px;font-size:13px}
+.dev .bar{flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.dev .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff9a4d,#ff5f6d)}
+.dev .rate{width:86px;text-align:right;color:#ffb37a;font-variant-numeric:tabular-nums}
+.bot{display:grid;grid-template-columns:1.35fr 1fr 1.5fr;gap:16px}
+.ports{display:flex;gap:10px;margin-top:12px}
+.port{flex:1;text-align:center;padding:10px 4px;border-radius:13px;background:rgba(255,255,255,.04);border:1px solid rgba(125,211,252,.13)}
+.port .led{width:9px;height:9px;border-radius:50%;margin:0 auto 6px;background:#3ddc97;box-shadow:0 0 10px #3ddc97}
+.port.off .led{background:#475569;box-shadow:none}
+.port .pn{font-size:12px;color:#cfe6ff;font-weight:700}
+.port .ps{font-size:11px;color:#8fb3d9;margin-top:2px}
+.wifirow{display:flex;justify-content:space-between;align-items:center;margin-top:13px;font-size:13.5px}
+.usbbar{height:8px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden;margin-top:12px}
+.usbbar i{display:block;height:100%;width:46%;background:linear-gradient(90deg,#22d3ee,#6366f1);border-radius:99px}
+.switches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px;margin-top:12px}
+.sw{display:flex;align-items:center;justify-content:space-between;font-size:13.5px}
+.tgl{width:44px;height:25px;border-radius:999px;background:rgba(255,255,255,.12);position:relative;flex:0 0 44px}
+.tgl::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#94a3b8;transition:.2s}
+.tgl.on{background:linear-gradient(90deg,#0ea5c6,#6366f1);box-shadow:0 0 14px rgba(34,211,238,.45)}
+.tgl.on::after{left:22px;background:#fff}
+/* ---------- login ---------- */
+#login{display:none;height:100vh;position:relative;z-index:1;place-items:center}
+.login-card{width:400px;padding:42px 40px 36px;text-align:center;border-radius:26px}
+.login-card .logo{width:64px;height:64px;font-size:31px;border-radius:19px;margin:0 auto 18px}
+.login-card h1{font-size:26px}
+.login-card p{color:#8fb3d9;font-size:13px;margin:8px 0 28px}
+.field{text-align:left;margin-bottom:16px}
+.field label{font-size:12px;color:#8fb3d9;letter-spacing:.12em}
+.field .inp{margin-top:7px;padding:14px 16px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(125,211,252,.22);color:#e8f2ff;font-size:15px}
+.field .inp.dim{color:#64748b}
+.btn{margin-top:8px;padding:15px;border-radius:14px;font-size:16px;font-weight:800;color:#fff;background:linear-gradient(90deg,#ff8a3d,#ff5f6d 50%,#6366f1);box-shadow:0 12px 30px rgba(255,100,90,.4)}
+.login-foot{margin-top:22px;font-size:12px;color:#64748b}
+/* ---------- mobile ---------- */
+#mobile{display:none;height:100vh;position:relative;z-index:1;flex-direction:column;padding:20px 16px 0;gap:13px;overflow:hidden}
+#mobile .kpis{grid-template-columns:1fr 1fr;gap:12px}
+#mobile .kpi .v{font-size:27px}
+.mnav{margin-top:auto;display:flex;justify-content:space-around;padding:13px 6px 20px;border-top:1px solid rgba(125,211,252,.14);background:rgba(8,13,24,.7);font-size:11px;color:#7d9cc4;text-align:center}
+.mnav .on{color:#2dd4ee}
+.mnav div span{display:block;font-size:19px;margin-bottom:3px}
+</style></head><body>
+<div class="bg"></div>
+
+<!-- DESKTOP -->
+<div id="desktop">
+  <nav class="rail">
+    <div class="logo">猫</div>
+    <div class="ric on">⌂</div><div class="ric">◎</div><div class="ric">≋</div>
+    <div class="ric">▦</div><div class="ric">⬡</div><div class="ric">⚙</div>
+    <div class="sp"></div><div class="ric">☾</div>
+  </nav>
+  <main>
+    <div class="top">
+      <div><h1>TYFZA1 <b>× MaoFan Console</b></h1>
+      <div class="sub">RTL9617C · 512MB · 全千兆 · Wi-Fi 6 · 运行 6 天 14 小时</div></div>
+      <span class="badge">● NAT1 全锥形</span><span class="badge b2">硬件加速 已开启</span>
+      <div class="right"><span>WAN 1000M</span><span>20:07</span><span class="badge b2">管理员</span></div>
+    </div>
+
+    <div class="kpis">
+      <div class="card kpi" style="--c:#ff9a4d"><div class="lbl">↓ 实时下载</div><div class="v num orange">842<small> Mbps</small></div><div class="d">今日已下载 186.4 GB</div></div>
+      <div class="card kpi" style="--c:#2dd4ee"><div class="lbl">↑ 实时上传</div><div class="v num cyan">96<small> Mbps</small></div><div class="d">今日已上传 21.7 GB</div></div>
+      <div class="card kpi" style="--c:#a5b4fc"><div class="lbl">实时连接数</div><div class="v num violet">642</div><div class="d">TCP 518 · UDP 124 · 点击看流向图</div></div>
+      <div class="card kpi" style="--c:#3ddc97"><div class="lbl">在线设备</div><div class="v num green">18<small> 台</small></div><div class="d">无线 13 · 有线 5</div></div>
+    </div>
+
+    <div class="mid">
+      <div class="card panel">
+        <div class="ph"><h2>流量脉冲</h2><span class="lbl">最近 15 分钟</span>
+          <div class="legend"><span class="orange"><i class="dot" style="background:#ff9a4d"></i>下载</span><span class="cyan"><i class="dot" style="background:#2dd4ee"></i>上传</span></div></div>
+        <svg viewBox="0 0 900 300" preserveAspectRatio="none" style="flex:1;width:100%">
+          <defs>
+            <linearGradient id="go" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a4d" stop-opacity=".45"/><stop offset="1" stop-color="#ff9a4d" stop-opacity="0"/></linearGradient>
+            <linearGradient id="gc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4ee" stop-opacity=".4"/><stop offset="1" stop-color="#2dd4ee" stop-opacity="0"/></linearGradient>
+          </defs>
+          <g stroke="rgba(125,211,252,.12)"><path d="M0 60H900M0 120H900M0 180H900M0 240H900"/></g>
+          <path d="M0 250 C90 240 130 150 210 165 C290 180 330 70 420 85 C510 100 550 45 640 70 C730 95 780 40 900 55 L900 300 L0 300Z" fill="url(#go)"/>
+          <path d="M0 250 C90 240 130 150 210 165 C290 180 330 70 420 85 C510 100 550 45 640 70 C730 95 780 40 900 55" fill="none" stroke="#ff9a4d" stroke-width="3" style="filter:drop-shadow(0 0 7px rgba(255,154,77,.8))"/>
+          <path d="M0 282 C120 278 200 245 320 252 C440 259 520 225 650 238 C760 249 830 228 900 235 L900 300 L0 300Z" fill="url(#gc)"/>
+          <path d="M0 282 C120 278 200 245 320 252 C440 259 520 225 650 238 C760 249 830 228 900 235" fill="none" stroke="#2dd4ee" stroke-width="3" style="filter:drop-shadow(0 0 7px rgba(45,212,238,.8))"/>
+          <circle cx="640" cy="70" r="6" fill="#fff" stroke="#ff9a4d" stroke-width="3"/>
+        </svg>
+        <div class="dev">
+          <div class="row"><span style="width:130px">客厅电视</span><div class="bar"><i style="width:82%"></i></div><span class="rate">386 Mbps</span></div>
+          <div class="row"><span style="width:130px">台式电脑</span><div class="bar"><i style="width:54%"></i></div><span class="rate">254 Mbps</span></div>
+          <div class="row"><span style="width:130px">手机 · iPhone</span><div class="bar"><i style="width:23%"></i></div><span class="rate">108 Mbps</span></div>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <div class="ph"><h2>系统健康</h2><span class="badge" style="margin-left:auto">优</span></div>
+        <div class="gauges" id="gauges"></div>
+        <div class="dev">
+          <div class="row"><span>存储空间</span><span style="margin-left:auto" class="num">剩余 168 MB</span></div>
+          <div class="usbbar" style="margin-top:0"><i style="width:34%"></i></div>
+          <div class="row"><span>连接流向</span><span style="margin-left:auto;color:#8fb3d9;font-size:12px">18 台设备 → WAN · 流光监控中</span></div>
+          <svg viewBox="0 0 360 86" style="width:100%">
+            <g stroke="rgba(125,211,252,.35)" stroke-width="1.6">
+              <path d="M52 20 C130 20 150 43 196 43"/><path d="M52 43 H196"/><path d="M52 66 C130 66 150 43 196 43"/>
+              <path d="M224 43 C270 43 285 24 322 24"/><path d="M224 43 C270 43 285 62 322 62"/></g>
+            <g fill="#2dd4ee"><circle cx="120" cy="27" r="3.2"/><circle cx="150" cy="43" r="3.2"/><circle cx="262" cy="34" r="3.2"/></g>
+            <circle cx="42" cy="20" r="9" fill="rgba(255,154,77,.25)" stroke="#ff9a4d"/><circle cx="42" cy="43" r="9" fill="rgba(255,154,77,.25)" stroke="#ff9a4d"/><circle cx="42" cy="66" r="9" fill="rgba(255,154,77,.25)" stroke="#ff9a4d"/>
+            <circle cx="210" cy="43" r="15" fill="rgba(99,102,241,.3)" stroke="#a5b4fc" stroke-width="2"/>
+            <circle cx="332" cy="24" r="9" fill="rgba(45,212,238,.22)" stroke="#2dd4ee"/><circle cx="332" cy="62" r="9" fill="rgba(61,220,151,.22)" stroke="#3ddc97"/>
+            <text x="210" y="47" text-anchor="middle" fill="#e8f2ff" font-size="10" font-weight="700">TYFZA1</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="bot">
+      <div class="card panel"><div class="ph"><h2>物理接口</h2><span class="lbl">4 × 千兆</span></div>
+        <div class="ports">
+          <div class="port"><div class="led"></div><div class="pn">WAN</div><div class="ps">1000M 全双工</div></div>
+          <div class="port"><div class="led"></div><div class="pn">LAN 1</div><div class="ps">1000M</div></div>
+          <div class="port"><div class="led"></div><div class="pn">LAN 2</div><div class="ps">1000M</div></div>
+          <div class="port off"><div class="led"></div><div class="pn">LAN 3</div><div class="ps">未连接</div></div>
+        </div></div>
+      <div class="card panel"><div class="ph"><h2>无线 · USB</h2></div>
+        <div class="wifirow"><span>5 GHz Wi-Fi 6</span><span class="num cyan">9 台 · -48 dBm</span></div>
+        <div class="wifirow"><span>2.4 GHz</span><span class="num cyan">4 台 · -61 dBm</span></div>
+        <div class="wifirow"><span>USB 硬盘 1 TB</span><span class="num">已用 46%</span></div>
+        <div class="usbbar"><i></i></div></div>
+      <div class="card panel"><div class="ph"><h2>快捷开关</h2><span class="lbl">一键启停 · 不进菜单</span></div>
+        <div class="switches">
+          <div class="sw">OpenClash <span class="tgl on"></span></div>
+          <div class="sw">应用过滤 <span class="tgl"></span></div>
+          <div class="sw">WireGuard <span class="tgl on"></span></div>
+          <div class="sw">访客 Wi-Fi <span class="tgl"></span></div>
+          <div class="sw">USB 共享 <span class="tgl on"></span></div>
+          <div class="sw">广告拦截 <span class="tgl"></span></div>
+        </div></div>
+    </div>
+  </main>
+</div>
+
+<!-- LOGIN -->
+<div id="login">
+  <div class="card login-card">
+    <div class="logo">猫</div>
+    <h1>TYFZA1 控制台</h1><p>MaoFan 科技仪表盘 · 192.168.10.1</p>
+    <div class="field"><label>用户名</label><div class="inp">root</div></div>
+    <div class="field"><label>密码</label><div class="inp dim">••••••••••</div></div>
+    <div class="btn">进入控制台 →</div>
+    <div class="login-foot">ImmortalWrt · RTL9617C · 全千兆 Wi-Fi 6</div>
+  </div>
+</div>
+
+<!-- MOBILE -->
+<div id="mobile">
+  <div class="top"><div class="logo" style="margin:0">猫</div>
+    <div><h1 style="font-size:19px">TYFZA1 <b>Console</b></h1><div class="sub">运行 6 天 14 小时 · NAT1</div></div>
+    <span class="badge" style="margin-left:auto">在线</span></div>
+  <div class="kpis">
+    <div class="card kpi" style="--c:#ff9a4d"><div class="lbl">↓ 下载</div><div class="v num orange">842<small> Mbps</small></div><div class="d">今日 186.4 GB</div></div>
+    <div class="card kpi" style="--c:#2dd4ee"><div class="lbl">↑ 上传</div><div class="v num cyan">96<small> Mbps</small></div><div class="d">今日 21.7 GB</div></div>
+    <div class="card kpi" style="--c:#a5b4fc"><div class="lbl">连接数</div><div class="v num violet">642</div><div class="d">点击看流向图</div></div>
+    <div class="card kpi" style="--c:#3ddc97"><div class="lbl">在线设备</div><div class="v num green">18<small> 台</small></div><div class="d">无线 13 · 有线 5</div></div>
+  </div>
+  <div class="card panel"><div class="ph"><h2>流量脉冲</h2><span class="lbl">15 分钟</span></div>
+    <svg viewBox="0 0 900 300" preserveAspectRatio="none" style="width:100%;height:150px">
+      <path d="M0 250 C90 240 130 150 210 165 C290 180 330 70 420 85 C510 100 550 45 640 70 C730 95 780 40 900 55 L900 300 L0 300Z" fill="rgba(255,154,77,.22)"/>
+      <path d="M0 250 C90 240 130 150 210 165 C290 180 330 70 420 85 C510 100 550 45 640 70 C730 95 780 40 900 55" fill="none" stroke="#ff9a4d" stroke-width="5"/>
+      <path d="M0 282 C200 270 400 240 650 238 C760 249 830 228 900 235" fill="none" stroke="#2dd4ee" stroke-width="5"/>
+    </svg>
+    <div class="dev">
+      <div class="row"><span style="width:110px">客厅电视</span><div class="bar"><i style="width:82%"></i></div><span class="rate">386 Mbps</span></div>
+      <div class="row"><span style="width:110px">台式电脑</span><div class="bar"><i style="width:54%"></i></div><span class="rate">254 Mbps</span></div>
+    </div></div>
+  <div class="card panel"><div class="ph"><h2>快捷开关</h2></div>
+    <div class="switches" style="grid-template-columns:1fr 1fr">
+      <div class="sw">OpenClash <span class="tgl on"></span></div>
+      <div class="sw">应用过滤 <span class="tgl"></span></div>
+      <div class="sw">WireGuard <span class="tgl on"></span></div>
+      <div class="sw">访客 Wi-Fi <span class="tgl"></span></div>
+    </div></div>
+  <nav class="mnav"><div class="on"><span>⌂</span>概览</div><div><span>◎</span>设备</div><div><span>≋</span>网络</div><div><span>▦</span>应用</div><div><span>⚙</span>系统</div></nav>
+</div>
+
+<script>
+const g=[["CPU","23%","#2dd4ee",23],["内存","168M","#a5b4fc",33],["温度","52°","#ff9a4d",52]];
+document.getElementById('gauges').innerHTML=g.map(([l,v,c,p])=>{
+ const r=34,circ=2*Math.PI*r,off=circ*(1-p/100);
+ return `<div class="gauge"><svg width="88" height="88" viewBox="0 0 88 88">
+ <circle cx="44" cy="44" r="${r}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="8"/>
+ <circle cx="44" cy="44" r="${r}" fill="none" stroke="${c}" stroke-width="8" stroke-linecap="round"
+  stroke-dasharray="${circ}" stroke-dashoffset="${off}" transform="rotate(-90 44 44)" style="filter:drop-shadow(0 0 6px ${c})"/></svg>
+ <div class="gv" style="color:${c}">${v}</div><div class="gl">${l}</div></div>`}).join('');
+const view=new URLSearchParams(location.search).get('view');
+if(view==='login'){desktop.style.display='none';login.style.display='grid'}
+if(view==='mobile'){desktop.style.display='none';mobile.style.display='flex'}
+</script></body></html>
