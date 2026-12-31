@@ -194,8 +194,6 @@ uci -q get fwx.advanced >/dev/null || {
 }
 # 重功能默认关（编进去随时能开，开机不偷跑）
 uci -q set upnpd.config.enabled='0' && uci commit upnpd
-uci -q set aria2.main.enabled='0' && uci commit aria2
-uci -q set adblock.global.adb_enabled='0' && uci commit adblock
 exit 0
 EOS
   chmod +x package/base-files/files/etc/uci-defaults/99-tyfza1-maofan-defaults
@@ -221,20 +219,15 @@ for pkg in \
   luci luci-app-firewall luci-app-package-manager dnsmasq-full \
   luci-theme-maofan luci-app-maofan maofan-data maofan-stun \
   luci-app-tyfza1-dashboard luci-app-cleaner \
-  luci-app-ddns luci-app-upnp luci-app-mwan3 luci-app-sqm irqbalance \
-  luci-app-wifischedule \
+  luci-app-ddns luci-app-upnp \
   luci-app-oaf appfilter kmod-oaf \
-  luci-app-eqos luci-app-timecontrol luci-app-control-webrestriction \
-  luci-app-nlbwmon luci-app-vnstat2 vnstat2 \
+  luci-app-timecontrol luci-app-control-webrestriction \
   luci-app-openclash ruby-yaml kmod-tun \
-  luci-app-https-dns-proxy luci-app-adblock luci-app-banip \
   luci-proto-wireguard kmod-wireguard wireguard-tools zerotier \
   routelinkd luci-app-routelink kmod-sched-core kmod-ifb \
-  luci-app-ksmbd ksmbd-server luci-app-vsftpd vsftpd-alt \
-  luci-app-diskman luci-app-aria2 aria2 luci-app-p910nd p910nd \
   kmod-usb-storage kmod-usb-net-rndis kmod-usb-net-cdc-ether \
-  luci-app-ttyd luci-app-fileassistant luci-app-watchcat \
-  luci-app-autoreboot luci-app-wol openssh-sftp-server iperf3 \
+  luci-app-ttyd luci-app-fileassistant \
+  luci-app-wol openssh-sftp-server iperf3 \
   block-mount; do
   check_y "CONFIG_PACKAGE_${pkg}"
 done
@@ -256,7 +249,9 @@ for pkg in \
   tailscale luci-app-frpc frpc \
   luci-app-quickstart quickstart luci-app-store \
   luci-app-openvpn-client openvpn-openssl \
-  vsftpd \
+  vsftpd vsftpd-alt luci-app-mwan3 luci-app-sqm luci-app-banip \
+  luci-app-adblock luci-app-https-dns-proxy luci-app-watchcat \
+  luci-app-aria2 luci-app-ksmbd luci-app-eqos \
   luci-app-argon-config luci-theme-argon luci-theme-aurora; do
   if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
     echo "::error::${pkg} 被选中，与 DESIGN.md 排除清单不符"

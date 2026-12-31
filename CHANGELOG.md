@@ -1,3 +1,9 @@
+# 2027-01-01 瘦身修复版
+
+对照主仓库 408c870 版（本机曾正常开机）复盘：首版 MaoFan 包多出约 149 个包，含 mwan3、banip、adblock、https-dns-proxy、sqm、eqos、watchcat、aria2、ksmbd 等网络类服务，刷入后 LAN/DHCP 无响应（169、灯不亮），内存启动同样复现。本版摘除上述嫌疑服务，只保留 MaoFan 主题、自研仪表盘、垃圾清理、OpenAppFilter、OpenClash、RouteLink、WireGuard、ZeroTier 与必需件，校验脚本同步防回潮。出厂 LAN 仍为 192.168.10.1。
+
+---
+
 # TYFZA1 MaoFan 固件首版
 
 天邑 TYFZA1 全千兆版（FPGA / ASIC 双变体）独立固件首版，从零设计：
