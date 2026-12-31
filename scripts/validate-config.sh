@@ -12,6 +12,30 @@ PROFILE="${2:?Usage: validate-config.sh <src-dir> <profile>}"
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$SRC"
 
+# rtl9617c feed 锁定与上游 a7e2a9e 同期提交（2026-12-29 11:49 配对）：
+# 上游 feeds.conf.default 里该 feed 跟 main，12-30 的 wfo r27 用了
+# a7e2a9e 没有的 host_ops.account_ni_tx_ack / tx_info.port 接口，
+# 双变体编译在 rtl9617c-wfo 处失败（run 53005367985）。此处在编译前
+# 把 feed 切回同期提交并同步子模块；toys feed 同理锁定其当前 HEAD。
+RTL9617C_FEED_PIN=b136438dd78605779d085fcec04ab7b18d468c20
+RTL9617C_TOYS_PIN=c99f6fc2483d2eeb0ddbe014b9391a733682df81
+for spec in "rtl9617c $RTL9617C_FEED_PIN" "rtl9617c_toys $RTL9617C_TOYS_PIN"; do
+  set -- $spec
+  feed_dir="feeds/$1"; pin="$2"
+  [ -d "$feed_dir/.git" ] || { echo "::error::缺 $feed_dir，无法锁定 feed"; exit 1; }
+  if [ "$(git -C "$feed_dir" rev-parse HEAD)" != "$pin" ]; then
+    git -C "$feed_dir" fetch -q origin "$pin" 2>/dev/null || git -C "$feed_dir" fetch -q origin
+    git -C "$feed_dir" checkout -q "$pin"
+    git -C "$feed_dir" submodule update --init --recursive -q
+  fi
+  echo "feed $1 已锁定 $(git -C "$feed_dir" rev-parse --short HEAD)"
+done
+if grep -rq "account_ni_tx_ack" feeds/rtl9617c/rtl9617c-wfo/kmod/ 2>/dev/null; then
+  echo "::error::rtl9617c-wfo 仍是新版（account_ni_tx_ack），与上游 a7e2a9e 不兼容"
+  exit 1
+fi
+echo "rtl9617c-wfo 版本与上游 a7e2a9e 兼容性卡关通过"
+
 if [ ! -d package/luci-theme-maofan ] || [ ! -d package/routelinkd ] || \
    [ ! -d package/luci-app-tyfza1-dashboard ]; then
   echo "注入 MaoFan + RouteLink + 自研插件源码包..."

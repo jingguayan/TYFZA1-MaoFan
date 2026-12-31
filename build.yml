@@ -136,10 +136,10 @@ jobs:
 
       - name: Clone upstream source
         env:
-          UPSTREAM_REF: ${{ inputs.upstream_ref || 'master' }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'a7e2a9e4bbd23ba4a4890b132c00c9ac45dc4b16' }}
         run: |
           set -euo pipefail
-          git clone "$REPO_URL" -b "$UPSTREAM_REF" --single-branch --depth=1 openwrt
+          git clone "$REPO_URL" openwrt && git -C openwrt checkout -q "$UPSTREAM_REF"
           cd openwrt
           echo "上游提交: $(git rev-parse HEAD)"
           echo "UPSTREAM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
@@ -161,6 +161,15 @@ jobs:
           EOF
           cat feeds.conf.default >> feeds.tmp
           mv feeds.tmp feeds.conf.default
+          # rtl9617c / rtl9617c_toys feed 锁定与上游 a7e2a9e 同期提交：
+          # 跟 main 的 wfo r27 用了旧上游没有的接口，双变体编译失败
+          # （run 53005367985）。校验脚本里另有同款锁定兜底。
+          sed -i \
+            -e 's|\(src-git rtl9617c https://github.com/crysister/rtl9617c-packages.git\);main|\1^b136438dd78605779d085fcec04ab7b18d468c20|' \
+            -e 's|\(src-git rtl9617c_toys https://github.com/crysister/rtl9617c-toys.git\);main|\1^c99f6fc2483d2eeb0ddbe014b9391a733682df81|' \
+            feeds.conf.default
+          grep -q 'rtl9617c-packages.git^b136438' feeds.conf.default || {
+            echo "::error::rtl9617c feed 锁定失败"; exit 1; }
           cat feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
