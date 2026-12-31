@@ -1,6 +1,6 @@
 # 2027-01-01 瘦身修复版
 
-对照主仓库 408c870 版（本机曾正常开机）复盘：首版 MaoFan 包多出约 149 个包，含 mwan3、banip、adblock、https-dns-proxy、sqm、eqos、watchcat、aria2、ksmbd 等网络类服务，刷入后 LAN/DHCP 无响应（169、灯不亮），内存启动同样复现。本版摘除上述嫌疑服务，只保留 MaoFan 主题（科技感 UI）、自研仪表盘、垃圾清理、OpenClash、RouteLink、WireGuard、ZeroTier 与必需件；OpenAppFilter 按用户决定一并移除，仪表盘应用过滤开关同步删除，校验脚本防回潮。出厂 LAN 仍为 192.168.10.1。
+对照主仓库 408c870 版（本机曾正常开机）复盘：首版 MaoFan 包多出约 149 个包，含 mwan3、banip、adblock、https-dns-proxy、sqm、eqos、watchcat、aria2、ksmbd 等网络类服务，刷入后 LAN/DHCP 无响应（169、灯不亮），内存启动同样复现。本版摘除上述嫌疑服务，只保留 MaoFan 主题（科技感 UI）、自研仪表盘、垃圾清理、OpenClash、RouteLink、WireGuard、ZeroTier 与必需件；OpenAppFilter 按用户决定一并移除，仪表盘应用过滤开关同步删除，校验脚本防回潮。出厂 LAN 保持 192.168.1.1（与 408c870 一致）；上游锁定 408c870 同期提交 a7e2a9e（其后上游改了 DTS 预留内存、PCIe MSI、WFO 无线等，属干扰项）；访客网预设、WireGuard、USB 网卡驱动一并摘除，首次启动不做任何网络改动。
 
 ---
 

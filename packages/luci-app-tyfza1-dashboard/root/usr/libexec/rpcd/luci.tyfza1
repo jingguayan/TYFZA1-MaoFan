@@ -102,10 +102,6 @@ do_status() {
 
 	json_add_object switches
 	json_add_boolean openclash "$(svc_state openclash)"
-	wg=0; ip link show 2>/dev/null | grep -qE '^[0-9]+: wg' && wg=1
-	json_add_boolean wireguard "$wg"
-	guest=$(uci -q get wireless.guest.disabled || echo 1)
-	json_add_boolean guest_wifi "$([ "$guest" = 0 ] && echo 1 || echo 0)"
 	json_close_object
 
 	json_dump

@@ -178,8 +178,7 @@ return view.extend({
 			dom.content(document.getElementById('tz-wifi'), wifiRows);
 
 			var defs = [
-				[ 'openclash', 'OpenClash' ],
-				[ 'wireguard', 'WireGuard' ], [ 'guest_wifi', '访客 Wi-Fi' ]
+				[ 'openclash', 'OpenClash' ]
 			];
 			dom.content(document.getElementById('tz-switches'), defs.map(function(d) {
 				var key = d[0];

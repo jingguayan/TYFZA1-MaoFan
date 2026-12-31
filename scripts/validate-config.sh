@@ -44,47 +44,15 @@ if [ ! -d package/luci-theme-maofan ] || [ ! -d package/routelinkd ] || \
 
   # 出厂预设（uci-defaults 只跑一次；保留设置升级时不覆盖用户已改项）：
   # - MaoFan 设为默认主题，深/浅跟随系统（主题原生行为，不锁死）
-  # - LAN 仍是出厂 192.168.1.1 时改为 192.168.10.1，避开光猫网段
-  # - 访客 Wi-Fi 预设但默认关；UPnP 默认关
+  # - LAN 保持出厂 192.168.1.1（与已知能开机的 408c870 版一致，
+  #   不做访客网/LAN 改段等首次启动网络改动，排除干扰项）
+  # - UPnP 默认关
   mkdir -p package/base-files/files/etc/uci-defaults
   cat > package/base-files/files/etc/uci-defaults/99-tyfza1-maofan-defaults <<'EOS'
 #!/bin/sh
 uci -q set luci.themes.Maofan=/luci-static/maofan
 uci -q set luci.main.mediaurlbase=/luci-static/maofan
 uci commit luci
-if [ "$(uci -q get network.lan.ipaddr)" = "192.168.1.1" ]; then
-  uci set network.lan.ipaddr='192.168.10.1'
-  uci commit network
-fi
-# 访客网络预设（隔离内网，默认关，仪表盘快捷开关可启停）
-if ! uci -q get network.guest >/dev/null; then
-  uci set network.guest=interface
-  uci set network.guest.proto='static'
-  uci set network.guest.ipaddr='192.168.20.1'
-  uci set network.guest.netmask='255.255.255.0'
-  uci commit network
-  uci add dhcp dhcp >/dev/null
-  uci set dhcp.@dhcp[-1].interface='guest'
-  uci set dhcp.@dhcp[-1].start='100'
-  uci set dhcp.@dhcp[-1].limit='150'
-  uci set dhcp.@dhcp[-1].leasetime='12h'
-  uci commit dhcp
-fi
-if ! uci -q get wireless.guest >/dev/null; then
-  radio=$(uci -q show wireless | sed -n "s/^wireless\.\([^.]*\)=wifi-device/\1/p" | head -1)
-  if [ -n "$radio" ]; then
-    uci set wireless.guest=wifi-iface
-    uci set wireless.guest.device="$radio"
-    uci set wireless.guest.mode='ap'
-    uci set wireless.guest.network='guest'
-    uci set wireless.guest.ssid='TYFZA1-Guest'
-    uci set wireless.guest.encryption='psk2'
-    uci set wireless.guest.key='tyfza1guest'
-    uci set wireless.guest.isolate='1'
-    uci set wireless.guest.disabled='1'
-    uci commit wireless
-  fi
-fi
 # 重功能默认关（编进去随时能开，开机不偷跑）
 uci -q set upnpd.config.enabled='0' && uci commit upnpd
 exit 0
@@ -115,11 +83,11 @@ for pkg in \
   luci-app-ddns luci-app-upnp \
   luci-app-timecontrol luci-app-control-webrestriction \
   luci-app-openclash ruby-yaml kmod-tun \
-  luci-proto-wireguard kmod-wireguard wireguard-tools zerotier \
+  zerotier \
   routelinkd luci-app-routelink kmod-sched-core kmod-ifb \
-  kmod-usb-storage kmod-usb-net-rndis kmod-usb-net-cdc-ether \
+  kmod-usb-storage \
   luci-app-ttyd luci-app-fileassistant \
-  luci-app-wol openssh-sftp-server iperf3 \
+  luci-app-wol iperf3 \
   block-mount; do
   check_y "CONFIG_PACKAGE_${pkg}"
 done
@@ -145,6 +113,7 @@ for pkg in \
   luci-app-adblock luci-app-https-dns-proxy luci-app-watchcat \
   luci-app-aria2 luci-app-ksmbd luci-app-eqos \
   luci-app-oaf appfilter kmod-oaf oaf \
+  luci-proto-wireguard kmod-wireguard wireguard-tools \
   luci-app-argon-config luci-theme-argon luci-theme-aurora; do
   if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
     echo "::error::${pkg} 被选中，与 DESIGN.md 排除清单不符"
