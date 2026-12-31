@@ -136,10 +136,10 @@ jobs:
 
       - name: Clone upstream source
         env:
-          UPSTREAM_REF: ${{ inputs.upstream_ref || 'master' }}
+          UPSTREAM_REF: ${{ inputs.upstream_ref || 'a7e2a9e4bbd23ba4a4890b132c00c9ac45dc4b16' }}
         run: |
           set -euo pipefail
-          git clone "$REPO_URL" -b "$UPSTREAM_REF" --single-branch --depth=1 openwrt
+          git clone "$REPO_URL" openwrt && git -C openwrt checkout -q "$UPSTREAM_REF"
           cd openwrt
           echo "上游提交: $(git rev-parse HEAD)"
           echo "UPSTREAM_COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
