@@ -31,7 +31,7 @@
 - **USB**：USB 存储与 ext4/vfat/exfat/ntfs3 文件系统。
 - **系统**：ttyd、文件管理、垃圾清理、WOL、iperf3。
 - 不含 OpenAppFilter、mwan3、banIP、广告拦截、Docker/Netdata/Samba4/PassWall/AdGuardHome/Tailscale/frp/商店类首页。
-- 上游锁定 crysister/rtl9617c-immortalwrt 提交 `a7e2a9e`（与已知能开机版本同期），出厂 LAN 192.168.1.1，首次启动不做网络改动。
+- 上游锁定 crysister/rtl9617c-immortalwrt 提交 `a7e2a9e`（与已知能开机版本同期），rtl9617c feed 同步锁定同期提交 `b136438`、toys feed 锁定 `c99f6fc`（feed 跟 main 的 wfo 新版与旧上游接口不兼容、曾致编译失败）；出厂 LAN 192.168.1.1，首次启动不做网络改动。
 
 ## 最近更新
 
