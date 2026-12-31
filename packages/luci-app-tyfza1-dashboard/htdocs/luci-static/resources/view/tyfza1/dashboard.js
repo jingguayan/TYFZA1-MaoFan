@@ -178,18 +178,15 @@ return view.extend({
 			dom.content(document.getElementById('tz-wifi'), wifiRows);
 
 			var defs = [
-				[ 'openclash', 'OpenClash' ], [ 'appfilter', '应用过滤' ],
-				[ 'wireguard', 'WireGuard' ], [ 'guest_wifi', '访客 Wi-Fi' ],
-				[ 'ksmbd', 'USB 共享' ], [ 'adblock', '广告拦截' ]
+				[ 'openclash', 'OpenClash' ],
+				[ 'wireguard', 'WireGuard' ], [ 'guest_wifi', '访客 Wi-Fi' ]
 			];
 			dom.content(document.getElementById('tz-switches'), defs.map(function(d) {
-				var key = d[0] === 'appfilter' ? 'oaf' : d[0];
+				var key = d[0];
 				var on = !!(st.switches && st.switches[key]);
 				var btn = E('button', { 'class': 'tz-tgl' + (on ? ' on' : ''), 'aria-label': d[1] });
 				btn.addEventListener('click', function() {
-					if (d[0] === 'appfilter' && !on &&
-					    !window.confirm('开启应用过滤将自动关闭硬件流量分载，千兆测速可能打折；与 OpenClash TUN 同时开启可能冲突。确定开启？'))
-						return;
+							return;
 					btn.disabled = true;
 					callToggle(d[0], on ? 0 : 1).then(function() { self.refresh(); });
 				});

@@ -102,12 +102,6 @@ do_status() {
 
 	json_add_object switches
 	json_add_boolean openclash "$(svc_state openclash)"
-	# OAF 开关状态以过滤开关 fwx.appfilter.enable 为准（oafd 常驻做统计，
-	# 过滤启停由 rule_manager 轮询该 UCI 写 /proc/sys/fwx/appfilter_enable）
-	oaf_en=$(uci -q get fwx.appfilter.enable || echo 0)
-	json_add_boolean oaf "$([ "$oaf_en" = 1 ] && echo 1 || echo 0)"
-	json_add_boolean ksmbd "$(svc_state ksmbd)"
-	json_add_boolean adblock "$(svc_state adblock)"
 	wg=0; ip link show 2>/dev/null | grep -qE '^[0-9]+: wg' && wg=1
 	json_add_boolean wireguard "$wg"
 	guest=$(uci -q get wireless.guest.disabled || echo 1)
@@ -125,51 +119,7 @@ do_toggle() {
 	ok=0
 	note=""
 	case "$svc" in
-		appfilter)
-			# 开过滤必须关硬件/软件流量分载，否则流量绕过 DPI 识别不到；
-			# 开前保存原分载设置，关过滤时原样恢复。键名经上游 hnat.sh
-			# 与 firewall defaults 实查：flow_offloading / flow_offloading_hw
-			# / fullcone，OAF 侧为 fwx.advanced.disable_hnat。
-			STATE=/etc/tyfza1-oaf-offload.state
-			if [ "$on" = 1 ]; then
-				if [ ! -e "$STATE" ]; then
-					{
-						echo "flow_offloading=$(uci -q get firewall.@defaults[0].flow_offloading || echo 0)"
-						echo "flow_offloading_hw=$(uci -q get firewall.@defaults[0].flow_offloading_hw || echo 0)"
-						echo "fullcone=$(uci -q get firewall.@defaults[0].fullcone || echo 0)"
-						echo "disable_hnat=$(uci -q get fwx.advanced.disable_hnat || echo 0)"
-					} > "$STATE"
-				fi
-				uci -q set firewall.@defaults[0].flow_offloading='0'
-				uci -q set firewall.@defaults[0].flow_offloading_hw='0'
-				uci -q set firewall.@defaults[0].fullcone='0'
-				uci commit firewall
-				uci -q set fwx.advanced.disable_hnat='1'
-				uci -q set fwx.appfilter.enable='1'
-				uci commit fwx
-				/etc/init.d/firewall reload >/dev/null 2>&1
-				[ -x /etc/init.d/appfilter ] && /etc/init.d/appfilter running >/dev/null 2>&1 || /etc/init.d/appfilter start >/dev/null 2>&1
-				note="已关闭硬件分载，千兆测速可能打折；与 OpenClash TUN 同时开启可能冲突，建议二选一"
-				ok=1
-			else
-				uci -q set fwx.appfilter.enable='0'
-				if [ -e "$STATE" ]; then
-					. "$STATE"
-					uci -q set firewall.@defaults[0].flow_offloading="${flow_offloading:-0}"
-					uci -q set firewall.@defaults[0].flow_offloading_hw="${flow_offloading_hw:-0}"
-					uci -q set firewall.@defaults[0].fullcone="${fullcone:-0}"
-					uci -q set fwx.advanced.disable_hnat="${disable_hnat:-0}"
-					rm -f "$STATE"
-				else
-					uci -q set fwx.advanced.disable_hnat='0'
-				fi
-				uci commit firewall
-				uci commit fwx
-				/etc/init.d/firewall reload >/dev/null 2>&1
-				note="已恢复原流量分载设置"
-				ok=1
-			fi ;;
-		openclash|ksmbd|adblock)
+		openclash)
 			if [ -x "/etc/init.d/$svc" ]; then
 				if [ "$on" = 1 ]; then "/etc/init.d/$svc" start >/dev/null 2>&1; else "/etc/init.d/$svc" stop >/dev/null 2>&1; fi
 				ok=1
